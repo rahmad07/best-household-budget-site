@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DompetKu — Perencana Anggaran Rumah Tangga (Rupiah)</title>
+<meta name="description" content="Perencana anggaran rumah tangga interaktif dalam Rupiah: pemasukan, pengeluaran, aturan 50/30/20, target tabungan, dan tips hemat. 100% offline.">
+<style>
+  :root{
+    --bg:#edf3f0; --card:#ffffff; --ink:#14261f; --muted:#5d6f67; --line:#dce6e0;
+    --green:#0e7c5b; --green-dk:#0a5c44; --green-lt:#e2f2ec; --teal:#0f766e;
+    --amber:#b45309; --amber-lt:#fdf0d5; --red:#b91c1c; --red-lt:#fde8e8;
+    --blue:#1d4ed8; --blue-lt:#e3ecfd; --purple:#6d28d9; --purple-lt:#efe6fd;
+    --pink:#be185d; --pink-lt:#fde8f1; --orange:#c2410c; --orange-lt:#fdeede;
+    --cyan:#0e7490; --cyan-lt:#e0f4fa;
+  }
+  *{box-sizing:border-box; margin:0; padding:0}
+  html{scroll-behavior:smooth}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    background:var(--bg); color:var(--ink); line-height:1.5; font-size:16px;
+  }
+  .wrap{max-width:1160px; margin:0 auto; padding:0 18px}
+  /* ---------- header ---------- */
+  header{
+    background:linear-gradient(120deg,#0a5c44 0%,#0e7c5b 55%,#149a72 100%);
+    color:#fff; padding:34px 0 30px; border-bottom:5px solid #f2b705;
+  }
+  header h1{font-size:34px; letter-spacing:-.5px; line-height:1.15}
+  header h1 span{color:#f2b705}
+  header p.sub{opacity:.92; font-size:16px; margin-top:8px; max-width:640px}
+  .hdr-row{display:flex; flex-wrap:wrap; gap:14px; align-items:flex-end; justify-content:space-between}
+  .hdr-badge{
+    background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.35);
+    border-radius:999px; padding:8px 14px; font-size:13px; font-weight:600; white-space:nowrap;
+  }
+  .hdr-badge b{color:#ffe98a}
+  /* ---------- summary strip ---------- */
+  .summary{
+    display:grid; grid-template-columns:repeat(4,1fr); gap:14px;
+    margin:-22px auto 0; position:relative; z-index:2; padding:0 18px; max-width:1160px;
+  }
+  .sum-card{
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:16px 18px 14px; box-shadow:0 6px 18px rgba(20,38,31,.08);
+  }
+  .sum-card .lbl{font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
+  .sum-card .val{font-size:26px; font-weight:800; letter-spacing:-.5px; margin-top:4px; font-variant-numeric:tabular-nums; white-space:nowrap}
+  .sum-card .note{font-size:12.5px; color:var(--muted); margin-top:2px}
+  .sum-card.green{border-top:5px solid var(--green)}
+  .sum-card.blue{border-top:5px solid var(--blue)}
+  .sum-card.amber{border-top:5px solid #d97706}
+  .sum-card.teal{border-top:5px solid var(--teal)}
+  .sum-card .val.good{color:var(--green)}
+  .sum-card .val.bad{color:var(--red)}
+  /* ---------- layout ---------- */
+  main{padding:22px 0 10px}
+  .grid{display:grid; grid-template-columns:1.04fr .96fr; gap:18px; align-items:start}
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:16px;
+    padding:20px; box-shadow:0 4px 14px rgba(20,38,31,.06); margin-bottom:18px;
+  }
+  .card h2{font-size:19px; letter-spacing:-.2px; margin-bottom:4px}
+  .card h2 .ico{margin-right:6px}
+  .card .hint{font-size:13.5px; color:var(--muted); margin-bottom:14px}
+  .section-tag{
+    display:inline-block; font-size:11px; font-weight:800; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--green-dk); background:var(--green-lt); border-radius:999px; padding:4px 10px; margin-bottom:8px;
+  }
+  /* ---------- income + presets ---------- */
+  .income-row{display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap}
+  .field{flex:1; min-width:200px}
+  .field label{display:block; font-size:13px; font-weight:700; color:var(--muted); margin-bottom:6px}
+  .money-input{
+    display:flex; align-items:center; border:2px solid var(--line); border-radius:12px;
+    background:#fbfdfc; overflow:hidden;
+  }
+  .money-input:focus-within{border-color:var(--green)}
+  .money-input .cur{background:var(--green-lt); color:var(--green-dk); font-weight:800; padding:12px 12px; font-size:15px}
+  .money-input input{
+    border:0; outline:0; background:transparent; width:100%; padding:12px 10px;
+    font-size:19px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums;
+  }
+  .presets{display:flex; gap:8px; flex-wrap:wrap; margin-top:14px}
+  .preset-btn{
+    border:2px solid var(--line); background:#fff; border-radius:999px; padding:8px 14px;
+    font-size:13.5px; font-weight:700; cursor:pointer; color:var(--ink);
+  }
+  .preset-btn:hover{border-color:var(--green); color:var(--green-dk)}
+  .preset-btn.active{background:var(--green); border-color:var(--green); color:#fff}
+  /* ---------- expense sliders ---------- */
+  .exp-row{padding:13px 0; border-bottom:1px dashed var(--line)}
+  .exp-row:last-child{border-bottom:0}
+  .exp-head{display:flex; justify-content:space-between; align-items:baseline; gap:10px}
+  .exp-head .name{font-weight:700; font-size:15px}
+  .exp-head .name .e{margin-right:6px}
+  .exp-head .pct{font-size:12.5px; color:var(--muted); font-variant-numeric:tabular-nums}
+  .exp-ctl{display:flex; gap:12px; align-items:center; margin-top:8px}
+  .exp-ctl input[type=range]{flex:1; accent-color:var(--green); height:26px; cursor:pointer; min-width:0}
+  .exp-amt{
+    width:132px; flex:none; text-align:right; font-weight:800; font-size:15px;
+    border:1.5px solid var(--line); border-radius:9px; padding:7px 9px; font-variant-numeric:tabular-nums;
+  }
+  .exp-amt:focus{outline:2px solid var(--green); border-color:var(--green)}
+  .cat-bar{height:7px; background:#eef2ef; border-radius:99px; margin-top:8px; overflow:hidden}
+  .cat-bar i{display:block; height:100%; border-radius:99px}
+  .total-row{
+    display:flex; justify-content:space-between; align-items:baseline; margin-top:16px;
+    background:#f4f8f5; border:1px solid var(--line); border-radius:12px; padding:12px 14px;
+  }
+  .total-row .t{font-weight:800; font-size:15px}
+  .total-row .v{font-weight:800; font-size:21px; font-variant-numeric:tabular-nums}
+  /* ---------- savings ---------- */
+  .save-row{display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap}
+  .save-progress{margin-top:14px}
+  .save-progress .bar{height:14px; background:#eef2ef; border-radius:99px; overflow:hidden}
+  .save-progress .bar i{display:block; height:100%; background:linear-gradient(90deg,#0e7c5b,#22c55e); border-radius:99px}
+  .save-progress .meta{display:flex; justify-content:space-between; font-size:13px; color:var(--muted); margin-top:6px}
+  .save-progress .meta b{color:var(--ink)}
+  .alert{
+    border-radius:12px; padding:12px 14px; font-size:14px; margin-top:14px; line-height:1.45;
+  }
+  .alert.ok{background:var(--green-lt); color:#14532d; border:1px solid #bfe6d4}
+  .alert.warn{background:var(--amber-lt); color:#7c2d12; border:1px solid #f3d9a4}
+  .alert.bad{background:var(--red-lt); color:#7f1d1d; border:1px solid #f3c2c2}
+  /* ---------- donut + 50/30/20 ---------- */
+  .donut-flex{display:flex; gap:18px; align-items:center; flex-wrap:wrap}
+  .donut{flex:none; width:196px; height:196px; margin:0 auto}
+  .donut .center-num{font-size:23px; font-weight:800; fill:var(--ink)}
+  .donut .center-lbl{font-size:11.5px; fill:var(--muted); font-weight:700}
+  .legend{flex:1; min-width:210px}
+  .leg-row{display:flex; align-items:center; gap:9px; padding:8px 0; border-bottom:1px dashed var(--line); font-size:14px}
+  .leg-row:last-child{border-bottom:0}
+  .dot{width:13px; height:13px; border-radius:4px; flex:none}
+  .leg-row .nm{font-weight:700}
+  .leg-row .amt{margin-left:auto; font-weight:800; font-variant-numeric:tabular-nums}
+  .leg-row .shr{color:var(--muted); font-size:12.5px; width:44px; text-align:right; font-variant-numeric:tabular-nums}
+  .rule-bars{margin-top:16px}
+  .rule-row{margin-bottom:12px}
+  .rule-row .rh{display:flex; justify-content:space-between; font-size:13.5px; margin-bottom:5px; gap:8px}
+  .rule-row .rh b{font-variant-numeric:tabular-nums; white-space:nowrap}
+  .track{height:12px; background:#eef2ef; border-radius:99px; position:relative; overflow:hidden}
+  .track .actual{position:absolute; left:0; top:0; bottom:0; border-radius:99px}
+  .track .target{position:absolute; top:-2px; bottom:-2px; width:3px; background:#14261f; border-radius:2px}
+  .rule-note{font-size:12.5px; color:var(--muted); margin-top:2px}
+  /* ---------- score ---------- */
+  .score-flex{display:flex; gap:16px; align-items:center; flex-wrap:wrap}
+  .score-num{
+    width:92px; height:92px; flex:none; border-radius:50%; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; background:var(--green); color:#fff;
+  }
+  .score-num b{font-size:32px; line-height:1}
+  .score-num span{font-size:11px; opacity:.9}
+  .score-txt{flex:1; min-width:220px}
+  .score-txt h3{font-size:16px; margin-bottom:4px}
+  .score-txt p{font-size:13.5px; color:var(--muted)}
+  .score-meter{height:10px; background:#eef2ef; border-radius:99px; overflow:hidden; margin-top:12px}
+  .score-meter i{display:block; height:100%; background:linear-gradient(90deg,#f59e0b,#0e7c5b); border-radius:99px}
+  .score-checks{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px}
+  .check{
+    font-size:13px; border:1px solid var(--line); border-radius:10px; padding:9px 11px; background:#fbfdfc;
+  }
+  .check b{display:block; font-size:13.5px}
+  .check.pass{border-color:#bfe6d4; background:var(--green-lt)}
+  .check.fail{border-color:#f3c2c2; background:var(--red-lt)}
+  /* ---------- toggle + yearly ---------- */
+  .view-toggle{display:inline-flex; background:#eef2ef; border-radius:999px; padding:4px; gap:4px}
+  .view-toggle button{
+    border:0; background:transparent; border-radius:999px; padding:8px 18px;
+    font-size:14px; font-weight:700; cursor:pointer; color:var(--muted);
+  }
+  .view-toggle button.active{background:var(--green); color:#fff; box-shadow:0 2px 6px rgba(14,124,91,.35)}
+  .y-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px}
+  .y-cell{border:1px solid var(--line); border-radius:12px; padding:13px 14px; background:#fbfdfc}
+  .y-cell .l{font-size:12px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted)}
+  .y-cell .v{font-size:20px; font-weight:800; margin-top:3px; font-variant-numeric:tabular-nums}
+  .y-cell .s{font-size:12.5px; color:var(--muted)}
+  /* ---------- tips ---------- */
+  .tips-grid{display:grid; grid-template-columns:repeat(3,1fr); gap:14px}
+  .tip{
+    border:1px solid var(--line); border-radius:14px; padding:16px; background:#fbfdfc;
+  }
+  .tip .t-ico{font-size:24px}
+  .tip h3{font-size:15.5px; margin:8px 0 5px}
+  .tip p{font-size:13.5px; color:var(--muted)}
+  .tip b{color:var(--ink)}
+  /* ---------- steps + footer ---------- */
+  .steps{display:flex; gap:12px; flex-wrap:wrap}
+  .step{
+    flex:1; min-width:180px; border:1px dashed #b9cec4; border-radius:14px; padding:14px; background:#fbfdfc;
+  }
+  .step .n{
+    width:28px; height:28px; border-radius:50%; background:var(--green); color:#fff;
+    display:flex; align-items:center; justify-content:center; font-weight:800; font-size:14px; margin-bottom:8px;
+  }
+  .step h3{font-size:14.5px; margin-bottom:4px}
+  .step p{font-size:13px; color:var(--muted)}
+  footer{
+    background:#14261f; color:#cfe0d8; padding:26px 0 30px; margin-top:26px; font-size:13.5px;
+  }
+  footer b{color:#fff}
+  footer .f-row{display:flex; justify-content:space-between; gap:16px; flex-wrap:wrap}
+  @media (max-width:900px){
+    .grid{grid-template-columns:1fr}
+    .summary{grid-template-columns:repeat(2,1fr)}
+    .tips-grid{grid-template-columns:1fr 1fr}
+    header h1{font-size:27px}
+  }
+  @media (max-width:560px){
+    .summary{grid-template-columns:1fr 1fr; gap:10px}
+    .sum-card .val{font-size:20px}
+    .tips-grid{grid-template-columns:1fr}
+    .score-checks{grid-template-columns:1fr}
+    .y-grid{grid-template-columns:1fr}
+    .exp-amt{width:112px}
+    header h1{font-size:24px}
+    .card{padding:16px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="hdr-row">
+      <div>
+        <h1>DompetKu <span>— Perencana Anggaran Rumah Tangga</span></h1>
+        <p class="sub">Atur gaji bulanan dalam Rupiah, pantau setiap pos pengeluaran, dan pastikan tabungan jalan tiap bulan — semua dihitung langsung di halaman ini, tanpa daftar dan tanpa internet.</p>
+      </div>
+      <div class="hdr-badge">📅 Periode: <b id="hdrPeriod">November 2026</b> &nbsp;•&nbsp; 💱 Mata uang: <b>Rp</b></div>
+    </div>
+  </div>
+</header>
+
+<div class="summary">
+  <div class="sum-card green">
+    <div class="lbl">💰 Pemasukan</div>
+    <div class="val" id="sumIncome">Rp 8.500.000</div>
+    <div class="note" id="sumIncomeNote">per bulan</div>
+  </div>
+  <div class="sum-card blue">
+    <div class="lbl">🧾 Total Pengeluaran</div>
+    <div class="val" id="sumExpense">Rp 6.700.000</div>
+    <div class="note" id="sumExpenseNote">78,8% dari pemasukan</div>
+  </div>
+  <div class="sum-card amber">
+    <div class="lbl">💵 Sisa Uang</div>
+    <div class="val good" id="sumRemain">Rp 1.800.000</div>
+    <div class="note" id="sumRemainNote">21,2% dari pemasukan</div>
+  </div>
+  <div class="sum-card teal">
+    <div class="lbl">🎯 Target Tabungan</div>
+    <div class="val" id="sumSave">Rp 1.700.000</div>
+    <div class="note" id="sumSaveNote">tercapai 105,9%</div>
+  </div>
+</div>
+
+<main class="wrap">
+  <div class="grid">
+    <!-- ============ LEFT COLUMN ============ -->
+    <div>
+      <section class="card" id="pemasukan">
+        <span class="section-tag">Langkah 1 • Pemasukan</span>
+        <h2><span class="ico">💰</span>Pemasukan Bulanan</h2>
+        <p class="hint">Masukkan total penghasilan rumah tangga per bulan (gaji, usaha, dan penghasilan lain digabung).</p>
+        <div class="income-row">
+          <div class="field">
+            <label for="income">Total pemasukan per bulan</label>
+            <div class="money-input">
+              <span class="cur">Rp</span>
+              <input type="number" id="income" min="0" step="50000" value="8500000">
+            </div>
+          </div>
+          <div class="field" style="flex:.7;min-width:150px">
+            <label for="members">Anggota keluarga</label>
+            <div class="money-input">
+              <span class="cur">👨‍👩‍👧</span>
+              <input type="number" id="members" min="1" max="12" step="1" value="3">
+            </div>
+          </div>
+        </div>
+        <div class="presets" id="presets">
+          <button class="preset-btn" data-preset="lajang">🧑 Lajang</button>
+          <button class="preset-btn active" data-preset="keluarga">👨‍👩‍👧 Keluarga Muda</button>
+          <button class="preset-btn" data-preset="pensiun">👴 Pensiun</button>
+          <button class="preset-btn" id="resetBtn" title="Kembali ke contoh Keluarga Muda">↺ Reset ke contoh</button>
+        </div>
+        <p class="hint" style="margin:12px 0 0">💡 <b>Per orang:</b> <span id="perPerson">Rp 2.833.333</span> per bulan — patokan kasar biaya hidup tiap anggota keluarga.</p>
+      </section>
+
+      <section class="card" id="pengeluaran">
+        <span class="section-tag">Langkah 2 • Pengeluaran</span>
+        <h2><span class="ico">🧾</span>Pos Pengeluaran</h2>
+        <p class="hint">Geser slider atau ketik langsung nominalnya. Persentase dihitung dari pemasukan. Semua berubah langsung — total, sisa, dan grafik ikut bergerak.</p>
+        <div id="expenses"></div>
+        <div class="total-row">
+          <span class="t">Total pengeluaran</span>
+          <span class="v" id="totalExpense">Rp 6.700.000</span>
+        </div>
+      </section>
+
+      <section class="card" id="tabungan">
+        <span class="section-tag">Langkah 3 • Tabungan</span>
+        <h2><span class="ico">🎯</span>Target Tabungan</h2>
+        <p class="hint">Tentukan berapa yang ingin disisihkan setiap bulan. Idealnya minimal 20% dari pemasukan (aturan 50/30/20).</p>
+        <div class="save-row">
+          <div class="field">
+            <label for="saveTarget">Target tabungan per bulan</label>
+            <div class="money-input">
+              <span class="cur">Rp</span>
+              <input type="number" id="saveTarget" min="0" step="50000" value="1700000">
+            </div>
+          </div>
+          <div class="field" style="flex:.7;min-width:150px">
+            <label for="saveMonths">Jangka waktu</label>
+            <div class="money-input">
+              <span class="cur">🗓️</span>
+              <input type="number" id="saveMonths" min="1" max="60" step="1" value="12">
+            </div>
+          </div>
+        </div>
+        <div class="save-progress">
+          <div class="bar"><i id="saveBar" style="width:100%"></i></div>
+          <div class="meta"><span>Sisa uang bulan ini: <b id="saveHave">Rp 1.800.000</b></span><span>Proyeksi <b id="saveMonthsLbl">12 bln</b>: <b id="saveProj">Rp 20.400.000</b></span></div>
+        </div>
+        <div class="alert ok" id="saveAlert">✅ Target tabungan tercapai — sisa uang (Rp 1.800.000) sudah menutup target Rp 1.700.000. Sisihkan di awal gajian supaya tidak terpakai.</div>
+      </section>
+    </div>
+
+    <!-- ============ RIGHT COLUMN ============ -->
+    <div>
+      <section class="card" id="aturan">
+        <span class="section-tag">Aturan 50/30/20</span>
+        <h2><span class="ico">🍩</span>Kebutuhan • Keinginan • Tabungan</h2>
+        <p class="hint">Donat menunjukkan pembagian uang Anda sebenarnya, dibandingkan patokan 50% kebutuhan, 30% keinginan, 20% tabungan.</p>
+        <div class="donut-flex">
+          <svg class="donut" viewBox="0 0 200 200" role="img" aria-label="Donat alokasi anggaran">
+            <circle cx="100" cy="100" r="80" fill="none" stroke="#eef2ef" stroke-width="30"></circle>
+            <circle id="segNeeds" cx="100" cy="100" r="80" fill="none" stroke="#0e7c5b" stroke-width="30"
+              stroke-dasharray="354.9 502.7" stroke-dashoffset="125.7" transform="rotate(-90 100 100)"></circle>
+            <circle id="segWants" cx="100" cy="100" r="80" fill="none" stroke="#f59e0b" stroke-width="30"
+              stroke-dasharray="41.3 502.7" stroke-dashoffset="-229.2" transform="rotate(-90 100 100)"></circle>
+            <circle id="segSave" cx="100" cy="100" r="80" fill="none" stroke="#2563eb" stroke-width="30"
+              stroke-dasharray="106.5 502.7" stroke-dashoffset="-270.5" transform="rotate(-90 100 100)"></circle>
+            <text x="100" y="96" text-anchor="middle" class="center-num" id="donutCenter">Rp 1,8 jt</text>
+            <text x="100" y="116" text-anchor="middle" class="center-lbl">SISA DITABUNG</text>
+          </svg>
+          <div class="legend">
+            <div class="leg-row"><span class="dot" style="background:#0e7c5b"></span><span class="nm">🏠 Kebutuhan</span><span class="amt" id="legNeeds">Rp 6.000.000</span><span class="shr" id="legNeedsPct">70,6%</span></div>
+            <div class="leg-row"><span class="dot" style="background:#f59e0b"></span><span class="nm">🎬 Keinginan</span><span class="amt" id="legWants">Rp 700.000</span><span class="shr" id="legWantsPct">8,2%</span></div>
+            <div class="leg-row"><span class="dot" style="background:#2563eb"></span><span class="nm">💰 Tabungan</span><span class="amt" id="legSave">Rp 1.800.000</span><span class="shr" id="legSavePct">21,2%</span></div>
+          </div>
+        </div>
+        <div class="rule-bars">
+          <div class="rule-row">
+            <div class="rh"><span>🏠 Kebutuhan — target 50%</span><b id="ruleNeedsTxt">70,6% (target Rp 4.250.000)</b></div>
+            <div class="track"><div class="actual" id="ruleNeedsBar" style="width:70.6%;background:#0e7c5b"></div><div class="target" style="left:50%"></div></div>
+            <div class="rule-note" id="ruleNeedsNote">⚠️ Kebutuhan 20,6 poin di atas target — cek pos perumahan &amp; makanan.</div>
+          </div>
+          <div class="rule-row">
+            <div class="rh"><span>🎬 Keinginan — target 30%</span><b id="ruleWantsTxt">8,2% (target Rp 2.550.000)</b></div>
+            <div class="track"><div class="actual" id="ruleWantsBar" style="width:8.2%;background:#f59e0b"></div><div class="target" style="left:30%"></div></div>
+            <div class="rule-note" id="ruleWantsNote">✅ Masih jauh di bawah batas — ada ruang untuk hiburan secukupnya.</div>
+          </div>
+          <div class="rule-row">
+            <div class="rh"><span>💰 Tabungan — target 20%</span><b id="ruleSaveTxt">21,2% (target Rp 1.700.000)</b></div>
+            <div class="track"><div class="actual" id="ruleSaveBar" style="width:21.2%;background:#2563eb"></div><div class="target" style="left:20%"></div></div>
+            <div class="rule-note" id="ruleSaveNote">✅ Tabungan sudah di atas 20% — pertahankan.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" id="skor">
+        <span class="section-tag">Penilaian Otomatis</span>
+        <h2><span class="ico">⭐</span>Skor Kesehatan Anggaran</h2>
+        <p class="hint">Skor 0–100 dari tiga kebiasaan: tabungan ≥20%, kebutuhan ≤50%, keinginan ≤30%.</p>
+        <div class="score-flex">
+          <div class="score-num" id="scoreBadge"><b id="scoreNum">70</b><span>/ 100</span></div>
+          <div class="score-txt">
+            <h3 id="scoreTitle">Cukup Sehat — 1 hal perlu diperbaiki</h3>
+            <p id="scoreDesc">Tabungan dan keinginan sudah sesuai aturan. Pos kebutuhan yang membengkak membuat skor tertahan di 70.</p>
+          </div>
+        </div>
+        <div class="score-meter"><i id="scoreMeter" style="width:70%"></i></div>
+        <div class="score-checks">
+          <div class="check pass" id="checkSave"><b>💰 Tabungan 21,2%</b>Target ≥ 20% — lolos</div>
+          <div class="check fail" id="checkNeeds"><b>🏠 Kebutuhan 70,6%</b>Target ≤ 50% — belum lolos</div>
+          <div class="check pass" id="checkWants"><b>🎬 Keinginan 8,2%</b>Target ≤ 30% — lolos</div>
+          <div class="check pass" id="checkBalance"><b>⚖️ Neraca surplus</b>Sisa Rp 1.800.000 — tidak defisit</div>
+        </div>
+      </section>
+
+      <section class="card" id="tahunan">
+        <span class="section-tag">Bulanan vs Tahunan</span>
+        <h2><span class="ico">📆</span>Anggaran <span id="viewLbl">Bulanan</span></h2>
+        <p class="hint">Beralih tampilan untuk melihat gambaran setahun penuh — berguna untuk merencanakan dana pendidikan, mudik, dan THR.</p>
+        <div class="view-toggle" id="viewToggle">
+          <button class="active" data-view="month">Bulanan</button>
+          <button data-view="year">Tahunan</button>
+        </div>
+        <div class="y-grid">
+          <div class="y-cell"><div class="l">Pemasukan</div><div class="v" id="yIncome">Rp 8.500.000</div><div class="s" id="yIncomeSub">per bulan</div></div>
+          <div class="y-cell"><div class="l">Pengeluaran</div><div class="v" id="yExpense">Rp 6.700.000</div><div class="s" id="yExpenseSub">per bulan</div></div>
+          <div class="y-cell"><div class="l">Tabungan</div><div class="v" id="ySave">Rp 21.600.000</div><div class="s" id="ySaveSub">sisa × 12 bulan</div></div>
+          <div class="y-cell"><div class="l">Dana darurat ideal</div><div class="v" id="yEmergency">Rp 40.200.000</div><div class="s" id="yEmergencySub">6 × pengeluaran bulanan</div></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <section class="card" id="tips">
+    <span class="section-tag">Praktik Baik</span>
+    <h2><span class="ico">💡</span>6 Tips Hemat yang Langsung Bisa Dipakai</h2>
+    <p class="hint">Kebiasaan kecil yang menjaga anggaran tetap sehat dari bulan ke bulan.</p>
+    <div class="tips-grid">
+      <div class="tip"><div class="t-ico">💸</div><h3>Bayar diri sendiri dulu</h3><p>Sisihkan <b>tabungan di awal gajian</b>, sebelum belanja apa pun. Uang yang tidak terlihat tidak akan terpakai.</p></div>
+      <div class="tip"><div class="t-ico">⚖️</div><h3>Pegang aturan 50/30/20</h3><p><b>50% kebutuhan, 30% keinginan, 20% tabungan.</b> Kalau kebutuhan membengkak, potong keinginan dulu, bukan tabungan.</p></div>
+      <div class="tip"><div class="t-ico">🛡️</div><h3>Siapkan dana darurat</h3><p>Targetkan <b>3–6× pengeluaran bulanan</b> di rekening terpisah. Di halaman ini: 6× pengeluaran = <b id="tipEmergency">Rp 40.200.000</b>.</p></div>
+      <div class="tip"><div class="t-ico">☕</div><h3>Awasi bocor halus</h3><p>Kopi, jajan, dan langganan aplikasi sering <b>bocor Rp 300–500 ribu/bulan</b> tanpa terasa. Catat selama 7 hari dan lihat sendiri.</p></div>
+      <div class="tip"><div class="t-ico">🔁</div><h3>Review tiap akhir bulan</h3><p>Bandingkan rencana vs realisasi. Pos yang selalu jebol <b>naikkan anggarannya</b> — jangan membohongi diri sendiri.</p></div>
+      <div class="tip"><div class="t-ico">🤖</div><h3>Otomatiskan tabungan</h3><p>Pasang <b>auto-debit di tanggal gajian</b> ke rekening tabungan. Disiplin yang tidak perlu diingat adalah disiplin yang jalan.</p></div>
+    </div>
+  </section>
+
+  <section class="card" id="cara">
+    <span class="section-tag">Cara Pakai</span>
+    <h2><span class="ico">🧭</span>3 Langkah, 2 Menit</h2>
+    <div class="steps">
+      <div class="step"><div class="n">1</div><h3>Isi pemasukan</h3><p>Masukkan gaji dan penghasilan lain per bulan. Coba preset Lajang, Keluarga Muda, atau Pensiun untuk contoh cepat.</p></div>
+      <div class="step"><div class="n">2</div><h3>Atur pengeluaran</h3><p>Geser slider tiap pos sampai angkanya sesuai kebiasaan Anda. Semua total dan grafik langsung berubah.</p></div>
+      <div class="step"><div class="n">3</div><h3>Cek skor &amp; tabungan</h3><p>Lihat skor kesehatan anggaran dan pastikan target tabungan tercapai. Beralih ke tampilan Tahunan untuk rencana setahun.</p></div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap f-row">
+    <div><b>DompetKu</b> — Perencana Anggaran Rumah Tangga dalam Rupiah.<br>100% statis &amp; offline: semua perhitungan terjadi di browser Anda, tidak ada data yang dikirim ke mana pun.</div>
+    <div>Dibuat untuk bounty <b>Best Household Budget Site</b> di make.fun.<br>Aturan 50/30/20 • Donat alokasi • Skor anggaran • Tampilan bulanan/tahunan.</div>
+  </div>
+</footer>
+<script>
+(function(){
+  "use strict";
+  var CATS = [
+    {id:"rumah",      name:"Perumahan",  icon:"🏠", bucket:"needs", def:2000000, max:10000000, color:"#0e7c5b"},
+    {id:"makanan",    name:"Makanan",    icon:"🍜", bucket:"needs", def:1800000, max:5000000,  color:"#149a72"},
+    {id:"transport",  name:"Transportasi",icon:"🚗", bucket:"needs", def:800000,  max:3000000,  color:"#0f766e"},
+    {id:"utilitas",   name:"Utilitas",   icon:"💡", bucket:"needs", def:600000,  max:2000000,  color:"#0e7490"},
+    {id:"pendidikan", name:"Pendidikan", icon:"🎓", bucket:"needs", def:500000,  max:3000000,  color:"#1d4ed8"},
+    {id:"kesehatan",  name:"Kesehatan", icon:"❤️", bucket:"needs", def:300000,  max:2000000,  color:"#be185d"},
+    {id:"hiburan",    name:"Hiburan",   icon:"🎬", bucket:"wants", def:400000,  max:2000000,  color:"#d97706"},
+    {id:"lainnya",    name:"Lainnya",   icon:"🧺", bucket:"wants", def:300000,  max:2000000,  color:"#7c3aed"}
+  ];
+  var PRESETS = {
+    lajang:   {income:6000000,  members:1, rumah:1200000, makanan:1200000, transport:600000, utilitas:400000, pendidikan:200000, kesehatan:200000, hiburan:500000, lainnya:200000, target:1200000, months:12},
+    keluarga: {income:8500000,  members:3, rumah:2000000, makanan:1800000, transport:800000, utilitas:600000, pendidikan:500000, kesehatan:300000, hiburan:400000, lainnya:300000, target:1700000, months:12},
+    pensiun:  {income:5000000,  members:2, rumah:1000000, makanan:1200000, transport:300000, utilitas:500000, pendidikan:0,      kesehatan:600000, hiburan:300000, lainnya:200000, target:500000,  months:12}
+  };
+  var state = {income:8500000, members:3, target:1700000, months:12, view:"month", vals:{}};
+  CATS.forEach(function(c){ state.vals[c.id] = c.def; });
+
+  function $(id){ return document.getElementById(id); }
+  function fmt(n){ return "Rp " + Math.round(n).toLocaleString("id-ID"); }
+  function fmtShort(n){
+    if (n >= 1000000) return "Rp " + (n/1000000).toLocaleString("id-ID",{maximumFractionDigits:1}) + " jt";
+    if (n >= 1000) return "Rp " + Math.round(n/1000) + " rb";
+    return "Rp " + Math.round(n);
+  }
+  function pct1(x){ return (Math.round(x*10)/10).toLocaleString("id-ID"); }
+
+  /* ---- build expense rows ---- */
+  var expBox = $("expenses");
+  CATS.forEach(function(c){
+    var row = document.createElement("div");
+    row.className = "exp-row";
+    row.innerHTML =
+      '<div class="exp-head"><span class="name"><span class="e">'+c.icon+'</span>'+c.name+'</span>' +
+      '<span class="pct" id="pct-'+c.id+'"></span></div>' +
+      '<div class="exp-ctl">' +
+      '<input type="range" id="rng-'+c.id+'" min="0" max="'+c.max+'" step="50000" value="'+c.def+'" aria-label="'+c.name+'">' +
+      '<input type="number" class="exp-amt" id="amt-'+c.id+'" min="0" step="50000" value="'+c.def+'" aria-label="Nominal '+c.name+'">' +
+      '</div>' +
+      '<div class="cat-bar"><i id="bar-'+c.id+'" style="width:0%;background:'+c.color+'"></i></div>';
+    expBox.appendChild(row);
+    $("rng-"+c.id).addEventListener("input", function(){
+      state.vals[c.id] = +this.value;
+      $("amt-"+c.id).value = this.value;
+      update();
+    });
+    $("amt-"+c.id).addEventListener("input", function(){
+      var v = Math.max(0, +this.value || 0);
+      state.vals[c.id] = v;
+      $("rng-"+c.id).value = Math.min(v, c.max);
+      update();
+    });
+  });
+
+  /* ---- inputs ---- */
+  $("income").addEventListener("input", function(){ state.income = Math.max(0, +this.value || 0); update(); });
+  $("members").addEventListener("input", function(){ state.members = Math.max(1, +this.value || 1); update(); });
+  $("saveTarget").addEventListener("input", function(){ state.target = Math.max(0, +this.value || 0); update(); });
+  $("saveMonths").addEventListener("input", function(){ state.months = Math.max(1, +this.value || 1); update(); });
+
+  document.querySelectorAll("#presets .preset-btn[data-preset]").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      document.querySelectorAll("#presets .preset-btn").forEach(function(b){ b.classList.remove("active"); });
+      btn.classList.add("active");
+      var p = PRESETS[btn.getAttribute("data-preset")];
+      state.income = p.income; state.members = p.members;
+      state.target = p.target; state.months = p.months;
+      $("income").value = p.income; $("members").value = p.members;
+      $("saveTarget").value = p.target; $("saveMonths").value = p.months;
+      CATS.forEach(function(c){
+        state.vals[c.id] = p[c.id];
+        $("rng-"+c.id).value = p[c.id];
+        $("amt-"+c.id).value = p[c.id];
+      });
+      update();
+    });
+  });
+
+  /* reset button: restore the Keluarga Muda example values */
+  $("resetBtn").addEventListener("click", function(){
+    document.querySelectorAll("#presets .preset-btn").forEach(function(b){ b.classList.remove("active"); });
+    document.querySelector('[data-preset="keluarga"]').classList.add("active");
+    var p = PRESETS.keluarga;
+    state.income = p.income; state.members = p.members;
+    state.target = p.target; state.months = p.months;
+    $("income").value = p.income; $("members").value = p.members;
+    $("saveTarget").value = p.target; $("saveMonths").value = p.months;
+    CATS.forEach(function(c){
+      state.vals[c.id] = p[c.id];
+      $("rng-"+c.id).value = p[c.id];
+      $("amt-"+c.id).value = p[c.id];
+    });
+    update();
+  });
+
+  document.querySelectorAll("#viewToggle button").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      document.querySelectorAll("#viewToggle button").forEach(function(b){ b.classList.remove("active"); });
+      btn.classList.add("active");
+      state.view = btn.getAttribute("data-view");
+      $("viewLbl").textContent = state.view === "year" ? "Tahunan" : "Bulanan";
+      update();
+    });
+  });
+
+  /* ---- main update ---- */
+  var CIRC = 2 * Math.PI * 80; /* 502.65 */
+  function update(){
+    var inc = state.income;
+    var total = 0, needs = 0, wants = 0;
+    CATS.forEach(function(c){
+      var v = state.vals[c.id];
+      total += v;
+      if (c.bucket === "needs") needs += v; else wants += v;
+      var p = inc > 0 ? v / inc * 100 : 0;
+      $("pct-"+c.id).textContent = pct1(p) + "% dari pemasukan";
+      $("bar-"+c.id).style.width = Math.min(100, p) + "%";
+    });
+    var remain = inc - total;
+    var saveRate = inc > 0 ? remain / inc * 100 : 0;
+    var needsPct = inc > 0 ? needs / inc * 100 : 0;
+    var wantsPct = inc > 0 ? wants / inc * 100 : 0;
+
+    /* summary */
+    $("sumIncome").textContent = fmt(inc);
+    $("sumExpense").textContent = fmt(total);
+    $("sumExpenseNote").textContent = pct1(inc > 0 ? total / inc * 100 : 0) + "% dari pemasukan";
+    var sr = $("sumRemain");
+    sr.textContent = fmt(remain);
+    sr.className = "val " + (remain >= 0 ? "good" : "bad");
+    $("sumRemainNote").textContent = pct1(saveRate) + "% dari pemasukan";
+    $("sumSave").textContent = fmt(state.target);
+    var ach = state.target > 0 ? remain / state.target * 100 : 0;
+    $("sumSaveNote").textContent = "tercapai " + pct1(ach) + "%";
+    $("totalExpense").textContent = fmt(total);
+    $("perPerson").textContent = fmt(inc / state.members);
+
+    /* savings alert */
+    var alert = $("saveAlert");
+    var proj = Math.max(0, remain) * state.months;
+    $("saveHave").textContent = fmt(remain);
+    $("saveMonthsLbl").textContent = state.months + " bln";
+    $("saveProj").textContent = fmt(proj);
+    $("saveBar").style.width = Math.max(0, Math.min(100, state.target > 0 ? remain / state.target * 100 : 0)) + "%";
+    if (remain >= state.target) {
+      alert.className = "alert ok";
+      alert.textContent = "✅ Target tabungan tercapai — sisa uang (" + fmt(remain) + ") sudah menutup target " + fmt(state.target) + ". Sisihkan di awal gajian supaya tidak terpakai.";
+    } else if (remain >= 0) {
+      alert.className = "alert warn";
+      alert.textContent = "⚠️ Sisa uang " + fmt(remain) + " belum menutup target " + fmt(state.target) + " (kurang " + fmt(state.target - remain) + "). Coba potong pos keinginan atau turunkan sedikit targetnya.";
+    } else {
+      alert.className = "alert bad";
+      alert.textContent = "🚨 Anggaran defisit " + fmt(-remain) + " — pengeluaran melebihi pemasukan. Potong dulu pos terbesar (perumahan & makanan) sebelum menambah pos lain.";
+    }
+
+    /* donut (normalised so segments never overflow) */
+    var nPct = needsPct, wPct = wantsPct, sPct = Math.max(0, saveRate);
+    var sumPct = nPct + wPct + sPct;
+    if (sumPct > 100) { var k = 100 / sumPct; nPct *= k; wPct *= k; sPct *= k; }
+    var nLen = nPct / 100 * CIRC, wLen = wPct / 100 * CIRC, sLen = sPct / 100 * CIRC;
+    var q = CIRC * 0.25;
+    setSeg("segNeeds", nLen, q);
+    setSeg("segWants", wLen, q - nLen);
+    setSeg("segSave", sLen, q - nLen - wLen);
+    $("donutCenter").textContent = fmtShort(Math.max(0, remain));
+    $("legNeeds").textContent = fmt(needs);
+    $("legNeedsPct").textContent = pct1(needsPct) + "%";
+    $("legWants").textContent = fmt(wants);
+    $("legWantsPct").textContent = pct1(wantsPct) + "%";
+    $("legSave").textContent = fmt(Math.max(0, remain));
+    $("legSavePct").textContent = pct1(Math.max(0, saveRate)) + "%";
+
+    /* 50/30/20 bars */
+    setRule("Needs", needsPct, 50, "target Rp " + fmtShort(inc * 0.5));
+    setRule("Wants", wantsPct, 30, "target Rp " + fmtShort(inc * 0.3));
+    setRule("Save", Math.max(0, saveRate), 20, "target Rp " + fmtShort(inc * 0.2));
+    $("ruleNeedsNote").textContent = needsPct > 50
+      ? "⚠️ Kebutuhan " + pct1(needsPct - 50) + " poin di atas target — cek pos perumahan & makanan."
+      : "✅ Kebutuhan dalam batas 50% — bagus.";
+    $("ruleWantsNote").textContent = wantsPct > 30
+      ? "⚠️ Keinginan " + pct1(wantsPct - 30) + " poin di atas batas — kurangi hiburan & jajan."
+      : "✅ Masih di bawah batas 30% — ada ruang untuk hiburan secukupnya.";
+    $("ruleSaveNote").textContent = saveRate >= 20
+      ? "✅ Tabungan sudah di atas 20% — pertahankan."
+      : "⚠️ Tabungan baru " + pct1(Math.max(0, saveRate)) + "% — target minimal 20%.";
+
+    /* score */
+    var savePts = Math.min(40, saveRate >= 0 ? saveRate / 20 * 40 : 0);
+    var needsPts = needsPct <= 50 ? 30 : Math.max(0, 30 - (needsPct - 50) * 1.5);
+    var wantsPts = wantsPct <= 30 ? 30 : Math.max(0, 30 - (wantsPct - 30) * 1.5);
+    var score = Math.round(Math.max(0, Math.min(100, savePts + needsPts + wantsPts)));
+    $("scoreNum").textContent = score;
+    $("scoreMeter").style.width = score + "%";
+    var badge = $("scoreBadge");
+    badge.style.background = score >= 70 ? "#0e7c5b" : (score >= 50 ? "#d97706" : "#b91c1c");
+    var fails = [];
+    if (saveRate < 20) fails.push("tabungan di bawah 20%");
+    if (needsPct > 50) fails.push("kebutuhan di atas 50%");
+    if (wantsPct > 30) fails.push("keinginan di atas 30%");
+    if (remain < 0) fails.push("anggaran defisit");
+    var title = score >= 85 ? "Sangat Sehat — anggaran Anda solid"
+      : score >= 70 ? "Cukup Sehat — " + (fails.length ? fails.length + " hal perlu diperbaiki" : "hampir sempurna")
+      : score >= 50 ? "Perlu Perhatian — " + fails.length + " hal perlu diperbaiki"
+      : "Butuh Perbaikan Mendesak";
+    $("scoreTitle").textContent = title;
+    $("scoreDesc").textContent = fails.length === 0
+      ? "Semua pos sesuai aturan 50/30/20 dan neraca surplus. Pertahankan kebiasaan ini tiap bulan."
+      : "Yang perlu dibenahi: " + fails.join(", ") + ". Perbaiki satu pos dulu, skor akan naik mengikuti.";
+    setCheck("checkSave", saveRate >= 20, "💰 Tabungan " + pct1(Math.max(0, saveRate)) + "%", "Target ≥ 20% — " + (saveRate >= 20 ? "lolos" : "belum lolos"));
+    setCheck("checkNeeds", needsPct <= 50, "🏠 Kebutuhan " + pct1(needsPct) + "%", "Target ≤ 50% — " + (needsPct <= 50 ? "lolos" : "belum lolos"));
+    setCheck("checkWants", wantsPct <= 30, "🎬 Keinginan " + pct1(wantsPct) + "%", "Target ≤ 30% — " + (wantsPct <= 30 ? "lolos" : "belum lolos"));
+    setCheck("checkBalance", remain >= 0, "⚖️ Neraca " + (remain >= 0 ? "surplus" : "defisit"), remain >= 0 ? "Sisa " + fmt(remain) + " — tidak defisit" : "Defisit " + fmt(-remain) + " — kurangi pengeluaran");
+
+    /* monthly vs yearly */
+    var m = state.view === "year" ? 12 : 1;
+    $("yIncome").textContent = fmt(inc * m);
+    $("yIncomeSub").textContent = state.view === "year" ? "per tahun" : "per bulan";
+    $("yExpense").textContent = fmt(total * m);
+    $("yExpenseSub").textContent = state.view === "year" ? "per tahun" : "per bulan";
+    $("ySave").textContent = fmt(Math.max(0, remain) * 12);
+    $("ySaveSub").textContent = state.view === "year" ? "sisa tahunan yang bisa ditabung" : "sisa × 12 bulan";
+    $("yEmergency").textContent = fmt(total * 6);
+    $("yEmergencySub").textContent = "6 × pengeluaran bulanan";
+    $("tipEmergency").textContent = fmt(total * 6);
+  }
+
+  function setSeg(id, len, off){
+    var el = $(id);
+    el.setAttribute("stroke-dasharray", Math.max(0, len).toFixed(1) + " " + CIRC.toFixed(1));
+    el.setAttribute("stroke-dashoffset", off.toFixed(1));
+  }
+  function setRule(key, actual, target, targetTxt){
+    $("rule" + key + "Txt").textContent = pct1(actual) + "% (" + targetTxt + ")";
+    $("rule" + key + "Bar").style.width = Math.min(100, actual) + "%";
+  }
+  function setCheck(id, pass, title, sub){
+    var el = $(id);
+    el.className = "check " + (pass ? "pass" : "fail");
+    el.innerHTML = "<b>" + title + "</b>" + sub;
+  }
+
+  /* header period = current month, Indonesian */
+  var months = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+  var now = new Date();
+  $("hdrPeriod").textContent = months[now.getMonth()] + " " + now.getFullYear();
+
+  update();
+})();
+</script>
+</body>
+</html>
